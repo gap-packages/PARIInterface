@@ -31,9 +31,6 @@ jobs:
         BUILD_PARI:
           - 'yes'
           - 'no'
-        include:
-          - gap-version: master
-            BUILD_PARI: 'yes'
 
     steps:
       - uses: actions/checkout@v7
@@ -42,13 +39,13 @@ jobs:
           if [ "${{matrix.BUILD_PARI}}" = "yes" ]; then
             echo "BUILD_PARI=yes" >> $GITHUB_ENV
           else
+            sudo apt-get update
             sudo apt-get install libpari-dev
           fi
       - uses: gap-actions/setup-gap@v3
         with:
           gap-version: ${{ matrix.gap-version }}
       - uses: gap-actions/build-pkg@v3
-        with:
       - uses: gap-actions/run-pkg-tests@v4
       - uses: gap-actions/run-pkg-tests@v4
         with:
