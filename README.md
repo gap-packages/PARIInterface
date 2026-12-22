@@ -24,7 +24,7 @@ Please submit bug reports and feature requests via our GitHub issue tracker:
 ## Installing PARIInterface
 
 The PARIInterface package needs a relatively recent version of pari
-header files and libaries. To compile the package just run `make` in
+header files and libraries. To compile the package just run `make` in
 the PARIInterface repository.
 
 If you happen to have PARI headers and libraries in a non-standard

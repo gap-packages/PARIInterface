@@ -1,6 +1,6 @@
 # Copyright and authors
 
-The principle authors and copyright holders of the PARIInterface
+The principal authors and copyright holders of the PARIInterface
 package, elsewhere in this package referred to as "the PARIInterface
 team", are, in alphabetical order:
 
