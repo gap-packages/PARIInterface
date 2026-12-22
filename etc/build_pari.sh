@@ -10,6 +10,10 @@ else
 fi
 
 
+# Flags meant for the kernel extension, such as `make CFLAGS=...`, would
+# replace those chosen by PARI's own build system
+unset MAKEFLAGS MFLAGS CFLAGS CPPFLAGS LDFLAGS
+
 TOP=$PWD
 cd $GAPDIR
 GAPDIR=$PWD
@@ -24,9 +28,9 @@ fi
 echo "Found GAP in directory $GAPDIR"
 echo "GAParch = $GAParch"
 
-PARI_VERSION=pari-2.11.0
+PARI_VERSION=pari-2.17.2
 PARI_GIT_URL=https://pari.math.u-bordeaux.fr/git/pari.git
-PARI_DOWNLOAD_URL="https://pari.math.u-bordeaux.fr/pub/pari/OLD/2.11/${PARI_VERSION}.tar.gz"
+PARI_DOWNLOAD_URL="https://pari.math.u-bordeaux.fr/pub/pari/OLD/2.17/${PARI_VERSION}.tar.gz"
 # TODO: verify checksum to ensure download is not broken?
 PARI_BUILDDIR=extern
 PARI_PREFIX="${PARI_BUILDDIR}/install"
@@ -49,5 +53,8 @@ fi
 
 cd pari
 ./Configure --prefix=$TOP/$PARI_PREFIX --graphic=none
-make install
+# install only what the kernel extension needs: no gp, no documentation
+OBJDIR=$(config/objdir)
+make -C "$OBJDIR" -j4 lib-dyn
+make -C "$OBJDIR" install-lib-dyn install-include
 
