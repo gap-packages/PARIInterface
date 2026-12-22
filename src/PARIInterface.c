@@ -19,6 +19,12 @@
 
 #define PARI_T_GEN 0          // Generic PARI object
 
+// PARI computes a table of primes up to this limit when it is initialised.
+// This can overflow a small stack, so use one that is large enough for it,
+// and switch to the size requested by the user afterwards.
+#define PARI_INIT_MAXPRIME  500000
+#define PARI_INIT_STACKSIZE (8 * 1024 * 1024)
+
 #define PARI_DAT_WORDS (sizeof(Obj) * 4)
 #define PARI_DAT_TYPE(obj)         ((Int)(CONST_ADDR_OBJ(obj)[1]))
 #define SET_PARI_DAT_TYPE(obj, t)  (ADDR_OBJ(obj)[1] = (Obj)(t))
@@ -469,10 +475,8 @@ Obj FuncPARI_INIT(Obj self, Obj stack, Obj stackmax)
     size_t stack_size = UInt_ObjInt(stack);
     size_t stack_maxsize = UInt_ObjInt(stackmax);
 
-    pari_init_opts(stack_size, stack_maxsize, INIT_DFTm|INIT_JMPm);
-#if PARI_VERSION_CODE >= PARI_VERSION(2,9,0)
+    pari_init_opts(PARI_INIT_STACKSIZE, PARI_INIT_MAXPRIME, INIT_DFTm|INIT_JMPm);
     paristack_setsize(stack_size, stack_maxsize);
-#endif
     return FuncPARI_GET_VERSION(self);
 }
 
@@ -500,11 +504,9 @@ static Obj FuncPARI_gcdii(Obj self, Obj x, Obj y)
     return NewPARIGEN(gcdii(x_, y_));
 }
 
-typedef GEN (* GENFunc) (/*arguments*/);
-
-static GENFunc GetPARIFunc(Obj name)
+static void * GetPARIFunc(Obj name)
 {
-    GENFunc func = dlsym(RTLD_DEFAULT, CONST_CSTR_STRING(name));
+    void * func = dlsym(RTLD_DEFAULT, CONST_CSTR_STRING(name));
     if (!func)
         ErrorQuit("function not found: %s", (Int)dlerror(), 0);
     return func;
@@ -526,20 +528,20 @@ static Obj FuncPARI_VEC_TO_LIST(Obj self, Obj x)
 
 static Obj FuncPARI_CALL0(Obj self, Obj name)
 {
-    GENFunc func = GetPARIFunc(name);
+    GEN (*func)(void) = GetPARIFunc(name);
     return NewPARIGEN((*func)());
 }
 
 static Obj FuncPARI_CALL1(Obj self, Obj name, Obj a1)
 {
-    GENFunc func = GetPARIFunc(name);
+    GEN (*func)(GEN) = GetPARIFunc(name);
     GEN g1 = PARI_DAT_GEN(a1);
     return NewPARIGEN((*func)(g1));
 }
 
 static Obj FuncPARI_CALL2(Obj self, Obj name, Obj a1, Obj a2)
 {
-    GENFunc func = GetPARIFunc(name);
+    GEN (*func)(GEN,GEN) = GetPARIFunc(name);
     GEN g1 = PARI_DAT_GEN(a1);
     GEN g2 = PARI_DAT_GEN(a2);
     return NewPARIGEN((*func)(g1,g2));
@@ -547,7 +549,7 @@ static Obj FuncPARI_CALL2(Obj self, Obj name, Obj a1, Obj a2)
 
 static Obj FuncPARI_CALL3(Obj self, Obj name, Obj a1, Obj a2, Obj a3)
 {
-    GENFunc func = GetPARIFunc(name);
+    GEN (*func)(GEN,GEN,GEN) = GetPARIFunc(name);
     GEN g1 = PARI_DAT_GEN(a1);
     GEN g2 = PARI_DAT_GEN(a2);
     GEN g3 = PARI_DAT_GEN(a3);
@@ -556,7 +558,7 @@ static Obj FuncPARI_CALL3(Obj self, Obj name, Obj a1, Obj a2, Obj a3)
 
 static Obj FuncPARI_CALL4(Obj self, Obj name, Obj a1, Obj a2, Obj a3, Obj a4)
 {
-    GENFunc func = GetPARIFunc(name);
+    GEN (*func)(GEN,GEN,GEN,GEN) = GetPARIFunc(name);
     GEN g1 = PARI_DAT_GEN(a1);
     GEN g2 = PARI_DAT_GEN(a2);
     GEN g3 = PARI_DAT_GEN(a3);
@@ -566,7 +568,7 @@ static Obj FuncPARI_CALL4(Obj self, Obj name, Obj a1, Obj a2, Obj a3, Obj a4)
 
 static Obj FuncPARI_CALL5(Obj self, Obj name, Obj a1, Obj a2, Obj a3, Obj a4, Obj a5)
 {
-    GENFunc func = GetPARIFunc(name);
+    GEN (*func)(GEN,GEN,GEN,GEN,GEN) = GetPARIFunc(name);
     GEN g1 = PARI_DAT_GEN(a1);
     GEN g2 = PARI_DAT_GEN(a2);
     GEN g3 = PARI_DAT_GEN(a3);
@@ -589,7 +591,7 @@ static inline void * PARI_FUNC(Obj func)
 
 static Obj PARI_FUNC_HANDLER0(Obj self)
 {
-    GEN (*func)() = PARI_FUNC(self);
+    GEN (*func)(void) = PARI_FUNC(self);
     return NewPARIGEN((*func)());
 }
 
@@ -643,7 +645,7 @@ static Obj FuncPARI_FUNC_WRAP(Obj self, Obj name, Obj args)
     Obj func;
     Int narg;
     ObjFunc handler;
-    GENFunc pariFunc = GetPARIFunc(name);
+    void * pariFunc = GetPARIFunc(name);
 
     narg = LEN_LIST(args);
 
